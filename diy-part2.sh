@@ -161,7 +161,24 @@ for f in feeds/luci/libs/rpcd-mod-luci/src/CMakeLists.txt feeds/luci/libs/rpcd-m
 done
 
 
-# 12. vlmcsd: enable KMS server autostart on boot (LAN Windows/Office activation)
+# 12. vlmcsd: KMS emulator (LAN Windows/Office activation, port 1688)
+# 12.1 Ensure the package exists in the source tree. It ships in
+#      gavin8282/g-openwrt:openwrt-25.12; for other source branches
+#      (e.g. 25.12-mtk7981 / chasey-dev) inject the bundled copy.
+if [ ! -f "package/network/services/vlmcsd/Makefile" ]; then
+    VLMCS_SRC="$(cd "$(dirname "$0")" && pwd)/packages/vlmcsd"
+    if [ -f "$VLMCS_SRC/Makefile" ]; then
+        mkdir -p package/network/services/vlmcsd/files
+        cp -f "$VLMCS_SRC/Makefile" package/network/services/vlmcsd/Makefile
+        cp -f "$VLMCS_SRC/files/vlmcsd.ini" package/network/services/vlmcsd/files/vlmcsd.ini
+        cp -f "$VLMCS_SRC/files/vlmcsd.init" package/network/services/vlmcsd/files/vlmcsd.init
+        echo "✅ vlmcsd package injected from runner-configs (source branch lacks it)"
+    else
+        echo "::warning::vlmcsd package not found in source tree nor in runner-configs/packages/vlmcsd"
+    fi
+fi
+
+# 12.2 Enable autostart on first boot
 if [ -f "package/network/services/vlmcsd/Makefile" ]; then
     mkdir -p package/base-files/files/etc/uci-defaults
     cat << 'EOT' > package/base-files/files/etc/uci-defaults/97-vlmcsd-enable
