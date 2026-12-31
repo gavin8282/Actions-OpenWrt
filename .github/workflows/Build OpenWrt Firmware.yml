@@ -12,7 +12,6 @@ on:
         options:
           - 'gavin8282/g-openwrt:openwrt-25.12'
           - 'gavin8282/g-openwrt:openwrt-24.10'
-          - 'gavin8282/g-openwrt:openwrt-24.10-new'
           - 'gavin8282/g-openwrt:openwrt-21.02'
           - 'gavin8282/g-openwrt:25.12-mtk7981'
           - 'gavin8282/g-openwrt:24.10-mtk7981'
@@ -40,6 +39,7 @@ on:
         type: choice
         options:
           - 'ALL # 编译配置中的全部设备'
+          - 'x86_64 # x86/64 虚拟机/软路由 (x86 配置请选此项)'
           - 'cmcc_rax3000m # 移动 CMCC RAX3000M (NAND)'
           - 'cmcc_rax3000m-emmc # 移动 CMCC RAX3000M (eMMC)'
           - 'h3c_magic-nx30-pro # 新华三 H3C NX30 Pro'
@@ -215,6 +215,8 @@ jobs:
       # ================================
 
       - name: Run DIY Script 1
+        env:
+          CONFIG_FILE: ${{ inputs.config_file }}
         run: |
           if [ -f "runner-configs/diy-part1.sh" ]; then
             chmod +x runner-configs/diy-part1.sh
@@ -238,6 +240,8 @@ jobs:
       # ================================
 
       - name: Run DIY Script 2
+        env:
+          CONFIG_FILE: ${{ inputs.config_file }}
         run: |
           if [ -f "runner-configs/diy-part2.sh" ]; then
             chmod +x runner-configs/diy-part2.sh
@@ -276,22 +280,42 @@ jobs:
           echo "🎯 正在应用配置文件: $CONFIG_PATH"
           cp -f "$CONFIG_PATH" .config
 
-          # 针对 openwrt-24.10-new 分支，智能启用 mt_wifi 7.6.7.3 & l1parser，保持基础配置文件对所有24.10分支纯净兼容
-          if [ "${{ steps.parse_repo.outputs.branch }}" = "openwrt-24.10-new" ]; then
-              echo "⚙️ 检测到 openwrt-24.10-new 分支，智能启用 7.6.7.3 驱动与 l1parser 组件..."
-              sed -i 's/^CONFIG_PACKAGE_mtwifi-cfg=y/# CONFIG_PACKAGE_mtwifi-cfg is not set/' .config
-              grep -q "CONFIG_PACKAGE_mtwifi-cfg-ucode=y" .config || echo "CONFIG_PACKAGE_mtwifi-cfg-ucode=y" >> .config
-              grep -q "CONFIG_PACKAGE_l1util=y" .config || echo "CONFIG_PACKAGE_l1util=y" >> .config
-              grep -q "CONFIG_MTK_MT_WIFI_DRIVER_VERSION_7673=y" .config || echo "CONFIG_MTK_MT_WIFI_DRIVER_VERSION_7673=y" >> .config
-              grep -q "CONFIG_MTK_MT_WIFI_FIRMWARE_PATH_MT7981" .config || echo 'CONFIG_MTK_MT_WIFI_FIRMWARE_PATH_MT7981="mt7981-fw-20260601"' >> .config
-              grep -q "CONFIG_MTK_MT_WIFI_MT7981_20260601=y" .config || echo "CONFIG_MTK_MT_WIFI_MT7981_20260601=y" >> .config
+
+          # x86 构建：忽略 MT7981 机型下拉/自定义输入，启用 dae 全家桶与完整版 ping
+          IS_X86=0
+          if echo "$CONFIG_NAME" | grep -qi 'x86'; then
+              IS_X86=1
+              echo "🖥️ x86 构建：跳过 MTK 机型选择，直接按 x86_64 generic 编译"
+              # dae 核心 + 地理数据 + LuCI（包由 diy-part2 从 immortalwrt feed 提取）
+              for opt in CONFIG_PACKAGE_dae CONFIG_PACKAGE_dae-geoip CONFIG_PACKAGE_dae-geosite CONFIG_PACKAGE_luci-app-dae CONFIG_PACKAGE_luci-i18n-dae-zh-cn; do
+                  sed -i "s/^# ${opt} is not set/${opt}=y/" .config
+                  grep -q "^${opt}=y" .config || echo "${opt}=y" >> .config
+              done
+              # 完整版 ping（iputils）：确保启用并关闭 busybox 精简版 ping/ping6
+              sed -i 's/^# CONFIG_PACKAGE_iputils-ping is not set/CONFIG_PACKAGE_iputils-ping=y/' .config
+              grep -q '^CONFIG_PACKAGE_iputils-ping=y' .config || echo 'CONFIG_PACKAGE_iputils-ping=y' >> .config
+              grep -q '^CONFIG_PING_LEGACY_SYMLINKS=y' .config || echo 'CONFIG_PING_LEGACY_SYMLINKS=y' >> .config
+              sed -i 's/^CONFIG_BUSYBOX_CONFIG_PING=y/# CONFIG_BUSYBOX_CONFIG_PING is not set/' .config
+              sed -i 's/^CONFIG_BUSYBOX_CONFIG_PING6=y/# CONFIG_BUSYBOX_CONFIG_PING6 is not set/' .config
+              grep -q '^# CONFIG_BUSYBOX_CONFIG_PING is not set' .config || echo '# CONFIG_BUSYBOX_CONFIG_PING is not set' >> .config
+              grep -q '^# CONFIG_BUSYBOX_CONFIG_PING6 is not set' .config || echo '# CONFIG_BUSYBOX_CONFIG_PING6 is not set' >> .config
+              # iputils 其余诊断工具一并带上（arping/tracepath/clockdiff），按需可删
+              for opt in CONFIG_PACKAGE_iputils-arping CONFIG_PACKAGE_iputils-tracepath CONFIG_PACKAGE_iputils-clockdiff; do
+                  sed -i "s/^# ${opt} is not set/${opt}=y/" .config
+                  grep -q "^${opt}=y" .config || echo "${opt}=y" >> .config
+              done
           fi
 
           SELECTED_PRESET="${{ inputs.device_preset }}"
           PRESET_DEV="${SELECTED_PRESET%% #*}"
 
           FINAL_DEVICES=""
-          if [ "$PRESET_DEV" = "ALL" ]; then
+          if [ "$IS_X86" = "1" ]; then
+              echo "🎯 构建模式: x86_64 generic（MTK 机型选择已忽略）"
+              if [ "$PRESET_DEV" != "ALL" ] && [ "$PRESET_DEV" != "x86_64" ]; then
+                  echo "::warning::x86 构建不支持 MTK 机型 ($PRESET_DEV)，已自动忽略。请在 device_preset 中选择 x86_64。"
+              fi
+          elif [ "$PRESET_DEV" = "ALL" ]; then
               echo "🎯 构建模式: 编译配置文件中预设的全部设备"
           elif [ "$PRESET_DEV" = "CUSTOM" ]; then
               FINAL_DEVICES="${{ inputs.custom_devices }}"

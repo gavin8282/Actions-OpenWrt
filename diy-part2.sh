@@ -143,8 +143,8 @@ if [ -f "$TURBOACC_JS" ]; then
     sed -i 's/o.default = 2;/o.default = 1;/g' "$TURBOACC_JS" 2>/dev/null || true
 fi
 
-# 9. Ensure dae eBPF stream parser kernel options for MTK Filogic
-for cfg_file in target/linux/mediatek/filogic/config-6.6 target/linux/mediatek/filogic/config-6.12; do
+# 9. Ensure dae eBPF stream parser kernel options for MTK Filogic AND x86
+for cfg_file in target/linux/mediatek/filogic/config-6.6 target/linux/mediatek/filogic/config-6.12 target/linux/x86/config-6.6 target/linux/x86/config-6.12 target/linux/x86/64/config-6.6 target/linux/x86/64/config-6.12; do
     if [ -f "$cfg_file" ]; then
         grep -q "CONFIG_BPF_STREAM_PARSER=y" "$cfg_file" || echo "CONFIG_BPF_STREAM_PARSER=y" >> "$cfg_file"
         grep -q "CONFIG_STREAM_PARSER=y" "$cfg_file" || echo "CONFIG_STREAM_PARSER=y" >> "$cfg_file"
@@ -159,3 +159,23 @@ for f in feeds/luci/libs/rpcd-mod-luci/src/CMakeLists.txt feeds/luci/libs/rpcd-m
         sed -i 's/VERSION 3.31/VERSION 3.20/g' "$f" 2>/dev/null || true
     fi
 done
+
+# 11. x86: extract dae packages from immortalwrt feeds into package/ (avoid whole-feed conflicts)
+#     and enable dae + LuCI app in .config when building x86_64_dae.config
+if echo "${CONFIG_FILE:-}" | grep -qi 'x86'; then
+    mkdir -p package/dae-custom
+    for pkg in net/dae net/v2ray-geodata; do
+        SRC="feeds/immortalwrt_packages/$pkg"
+        if [ -d "$SRC" ]; then
+            cp -rf "$SRC" "package/dae-custom/$(basename $pkg)"
+            echo "✅ Extracted $pkg from immortalwrt feed"
+        fi
+    done
+    if [ -d "feeds/immortalwrt_luci/applications/luci-app-dae" ]; then
+        cp -rf feeds/immortalwrt_luci/applications/luci-app-dae package/dae-custom/luci-app-dae
+        echo "✅ Extracted luci-app-dae from immortalwrt luci feed"
+    fi
+    # remove feed copies to prevent duplicate-package warnings
+    rm -rf feeds/immortalwrt_packages/net/dae feeds/immortalwrt_packages/net/v2ray-geodata feeds/immortalwrt_luci/applications/luci-app-dae 2>/dev/null || true
+fi
+
