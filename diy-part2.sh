@@ -188,3 +188,31 @@ exit 0
 EOT
     chmod +x package/base-files/files/etc/uci-defaults/97-vlmcsd-enable
 fi
+
+# 13. cgroup2 mount: required by eBPF cgroup / sock_ops based tools (e.g. honk).
+#     OpenWrt mounts bpffs in /etc/init.d/boot but does not mount cgroup2.
+#     Installed as an init script (runs every boot) + enabled on first boot.
+mkdir -p package/base-files/files/etc/init.d
+cat << 'EOT' > package/base-files/files/etc/init.d/cgroup2-mount
+#!/bin/sh /etc/rc.common
+# Ensure cgroup2 is mounted at /sys/fs/cgroup (needed by eBPF cgroup/sock_ops
+# programs such as honk; OpenWrt does not mount cgroup2 explicitly).
+START=12
+
+start() {
+if grep -q " /sys/fs/cgroup " /proc/mounts 2>/dev/null; then
+return 0
+fi
+[ -d /sys/fs/cgroup ] || mkdir -p /sys/fs/cgroup
+/bin/mount -t cgroup2 none /sys/fs/cgroup 2>/dev/null || true
+}
+EOT
+chmod +x package/base-files/files/etc/init.d/cgroup2-mount
+
+mkdir -p package/base-files/files/etc/uci-defaults
+cat << 'EOT' > package/base-files/files/etc/uci-defaults/98-cgroup2-mount-enable
+#!/bin/sh
+[ -x /etc/init.d/cgroup2-mount ] && /etc/init.d/cgroup2-mount enable
+exit 0
+EOT
+chmod +x package/base-files/files/etc/uci-defaults/98-cgroup2-mount-enable
