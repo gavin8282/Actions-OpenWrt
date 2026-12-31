@@ -160,22 +160,3 @@ for f in feeds/luci/libs/rpcd-mod-luci/src/CMakeLists.txt feeds/luci/libs/rpcd-m
     fi
 done
 
-# 11. x86: extract dae packages from immortalwrt feeds into package/ (avoid whole-feed conflicts)
-#     and enable dae + LuCI app in .config when building x86_64_dae.config
-if echo "${CONFIG_FILE:-}" | grep -qi 'x86'; then
-    mkdir -p package/dae-custom
-    for pkg in net/dae net/v2ray-geodata; do
-        SRC="feeds/immortalwrt_packages/$pkg"
-        if [ -d "$SRC" ]; then
-            cp -rf "$SRC" "package/dae-custom/$(basename $pkg)"
-            echo "✅ Extracted $pkg from immortalwrt feed"
-        fi
-    done
-    if [ -d "feeds/immortalwrt_luci/applications/luci-app-dae" ]; then
-        cp -rf feeds/immortalwrt_luci/applications/luci-app-dae package/dae-custom/luci-app-dae
-        echo "✅ Extracted luci-app-dae from immortalwrt luci feed"
-    fi
-    # remove feed copies to prevent duplicate-package warnings
-    rm -rf feeds/immortalwrt_packages/net/dae feeds/immortalwrt_packages/net/v2ray-geodata feeds/immortalwrt_luci/applications/luci-app-dae 2>/dev/null || true
-fi
-

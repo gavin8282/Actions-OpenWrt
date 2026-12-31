@@ -286,10 +286,9 @@ jobs:
           if echo "$CONFIG_NAME" | grep -qi 'x86'; then
               IS_X86=1
               echo "🖥️ x86 构建：跳过 MTK 机型选择，直接按 x86_64 generic 编译"
-              # dae 核心 + 地理数据 + LuCI（包由 diy-part2 从 immortalwrt feed 提取）
+              # dae 仅需内核 eBPF/BTF 支持（由 config 的 KERNEL_* 选项与 diy-part2 注入保证），不编译 dae 用户态包
               for opt in CONFIG_PACKAGE_dae CONFIG_PACKAGE_dae-geoip CONFIG_PACKAGE_dae-geosite CONFIG_PACKAGE_luci-app-dae CONFIG_PACKAGE_luci-i18n-dae-zh-cn; do
-                  sed -i "s/^# ${opt} is not set/${opt}=y/" .config
-                  grep -q "^${opt}=y" .config || echo "${opt}=y" >> .config
+                  sed -i "s/^${opt}=y/# ${opt} is not set/" .config
               done
               # 完整版 ping（iputils）：确保启用并关闭 busybox 精简版 ping/ping6
               sed -i 's/^# CONFIG_PACKAGE_iputils-ping is not set/CONFIG_PACKAGE_iputils-ping=y/' .config
