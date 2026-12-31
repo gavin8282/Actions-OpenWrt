@@ -160,3 +160,14 @@ for f in feeds/luci/libs/rpcd-mod-luci/src/CMakeLists.txt feeds/luci/libs/rpcd-m
     fi
 done
 
+
+# 12. vlmcsd: enable KMS server autostart on boot (LAN Windows/Office activation)
+if [ -f "package/network/services/vlmcsd/Makefile" ]; then
+    mkdir -p package/base-files/files/etc/uci-defaults
+    cat << 'EOT' > package/base-files/files/etc/uci-defaults/97-vlmcsd-enable
+#!/bin/sh
+[ -x /etc/init.d/vlmcsd ] && /etc/init.d/vlmcsd enable
+exit 0
+EOT
+    chmod +x package/base-files/files/etc/uci-defaults/97-vlmcsd-enable
+fi

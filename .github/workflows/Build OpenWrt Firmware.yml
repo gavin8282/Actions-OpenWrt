@@ -298,6 +298,9 @@ jobs:
               sed -i 's/^CONFIG_BUSYBOX_CONFIG_PING6=y/# CONFIG_BUSYBOX_CONFIG_PING6 is not set/' .config
               grep -q '^# CONFIG_BUSYBOX_CONFIG_PING is not set' .config || echo '# CONFIG_BUSYBOX_CONFIG_PING is not set' >> .config
               grep -q '^# CONFIG_BUSYBOX_CONFIG_PING6 is not set' .config || echo '# CONFIG_BUSYBOX_CONFIG_PING6 is not set' >> .config
+              # KMS 模拟器 vlmcsd（局域网 Windows/Office 激活，端口 1688）
+              sed -i 's/^# CONFIG_PACKAGE_vlmcsd is not set/CONFIG_PACKAGE_vlmcsd=y/' .config
+              grep -q '^CONFIG_PACKAGE_vlmcsd=y' .config || echo 'CONFIG_PACKAGE_vlmcsd=y' >> .config
               # iputils 其余诊断工具一并带上（arping/tracepath/clockdiff），按需可删
               for opt in CONFIG_PACKAGE_iputils-arping CONFIG_PACKAGE_iputils-tracepath CONFIG_PACKAGE_iputils-clockdiff; do
                   sed -i "s/^# ${opt} is not set/${opt}=y/" .config
