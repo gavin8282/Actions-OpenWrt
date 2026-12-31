@@ -53,7 +53,8 @@ on:
           - 'cmcc_a10-ubootmod # 中移物联 CMCC A10 (ubootmod)'
           - 'cetron_ct3003 # 烽火 HG680 / CT3003 (原厂32M布局)'
           - 'cetron_ct3003-ubootmod # 烽火 CT3003 (ubootmod布局，.itb格式)'
-          - 'cetron_ct3003-112m # 烽火 CT3003 (112M大分区，兼容21.02)'
+          - 'cmcc_xr30-nand-mtkuboot # 移动 XR30 NAND (MTK U-Boot布局)'
+          - 'imou_hx21 # 乐橙 Imou HX21 (LC-HX3001)'
           - 'konka_komi-a31 # 康佳 KONKA KOMI A31'
           - 'jcg_q30-pro # 捷稀 JCG Q30 Pro'
           - 'cudy_wr3000-v1 # 库迪 Cudy WR3000 v1'
@@ -354,6 +355,15 @@ jobs:
                           clean_dev="h3c_nx30pro"
                       elif [ "$clean_dev" = "creatlentem_clt-r30b1-112m" ] && grep -q "CONFIG_TARGET_DEVICE_.*_DEVICE_mt7981-clt-r30b1-112M" .config; then
                           clean_dev="mt7981-clt-r30b1-112M"
+                      elif [ "$clean_dev" = "imou_lc-hx3001" ]; then
+                          # 上游已改名 imou_hx21（LC-HX3001 为别名）
+                          clean_dev="imou_hx21"
+                      elif [ "$clean_dev" = "cmcc_xr30-stock" ]; then
+                          # 上游无 stock 布局，映射到 mtkuboot 变体
+                          clean_dev="cmcc_xr30-nand-mtkuboot"
+                      elif [ "$clean_dev" = "cetron_ct3003-112m" ]; then
+                          echo "::warning::cetron_ct3003-112m 不存在于当前上游，回退到 cetron_ct3003（stock 布局）"
+                          clean_dev="cetron_ct3003"
                       fi
 
                       # 正则替换：兼容行末为 =y 或 is not set 的任意情况
