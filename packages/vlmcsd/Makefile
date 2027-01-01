@@ -52,4 +52,15 @@ define Package/vlmcsd/conffiles
 /etc/vlmcsd.ini
 endef
 
+# vlmcsd's src/GNUmakefile builds BASECFLAGS with
+#   -DVLMCSD_COMPILER=\"$(notdir $(CC))\"
+# which breaks when CC has two words (ccache-wrapped TARGET_CC): the escaped
+# quotes are passed literally to the shell, splitting the define into two
+# arguments and making gcc see a second input file
+# ("cannot specify '-o' with '-c' ... with multiple files").
+# Use the single-word TARGET_CC_NOCACHE, as immortalwrt's package does.
+MAKE_FLAGS += \
+	CC="$(TARGET_CC_NOCACHE)" \
+	VLMCSD_VERSION="$(PKG_VERSION)"
+
 $(eval $(call BuildPackage,vlmcsd))
