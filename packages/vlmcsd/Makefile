@@ -9,12 +9,21 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=vlmcsd
-PKG_VERSION:=svn1113
+# apk (OpenWrt 25.12 default package format) rejects versions that do not start
+# with a digit: "svn1113-r3" fails with "package version is invalid".
+# Use the numeric SVN revision as PKG_VERSION and keep the upstream tarball
+# name / internal top-level directory (vlmcsd-svn1113) explicit below.
+PKG_VERSION:=1113
 PKG_RELEASE:=3
 
-PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
-PKG_SOURCE_URL:=https://codeload.github.com/Wind4/vlmcsd/tar.gz/$(PKG_VERSION)?
+PKG_SOURCE:=vlmcsd-svn1113.tar.gz
+PKG_SOURCE_URL:=https://codeload.github.com/Wind4/vlmcsd/tar.gz/svn1113?
 PKG_HASH:=62f55c48f5de1249c2348ab6b96dabbe7e38899230954b0c8774efb01d9c42cc
+
+# Unpacking extracts into $(PKG_BUILD_DIR)/.., so the tarball's top-level
+# directory (vlmcsd-svn1113) must match PKG_BUILD_DIR; it can no longer be
+# derived from PKG_NAME-PKG_VERSION.
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-svn1113
 
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
@@ -61,6 +70,6 @@ endef
 # Use the single-word TARGET_CC_NOCACHE, as immortalwrt's package does.
 MAKE_FLAGS += \
 	CC="$(TARGET_CC_NOCACHE)" \
-	VLMCSD_VERSION="$(PKG_VERSION)"
+	VLMCSD_VERSION="svn1113"
 
 $(eval $(call BuildPackage,vlmcsd))
